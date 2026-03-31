@@ -1,6 +1,6 @@
 #pragma once
+#include <Kokkos_Core.hpp>
 
-#include <vector>
 #include <cassert>
 #include <cmath>
 
@@ -23,14 +23,16 @@ private:
     double dv_;      
 
     // Tableau 1D (meilleur pour le cache)
-    std::vector<double> data_;
+    // Remplacement du std::vector par une vue Kokkos 1D dynamique
+    Kokkos::View<double*> data_;
 
 public:
     
     PhaseSpace(int nx, int nv, double x_min, double x_max, double v_min, double v_max)
         : nx_(nx), nv_(nv), 
           x_min_(x_min), x_max_(x_max), 
-          v_min_(v_min), v_max_(v_max) 
+          v_min_(v_min), v_max_(v_max),
+          data_("PhaseSpaceData", nx * nv) // Allocation Kokkos (initialisée à 0.0 par défaut)
     {
         // Pré-calcul des pas
         
@@ -41,37 +43,29 @@ public:
         dv_ = (v_max_ - v_min_) / (nv_ - 1); 
 
         // Allocation contiguë de toute la grille
-        data_.resize(nx_ * nv_, 0.0);
+        // (Géré directement dans la liste d'initialisation par data_("nom", taille))
     }
 
     // Accesseur inline pour lire/écrire comme sur un tableau 2D: f(ix, iv)
-    inline double& operator()(int ix, int iv) {
-        // Assertions à supprimer pour ne pas ralentir le code
+    KOKKOS_INLINE_FUNCTION double& operator()(int ix, int iv) const {
+        // Assertions à supprimer à terme pour ne pas ralentir le code
         assert(ix >= 0 && ix < nx_);
         assert(iv >= 0 && iv < nv_);
         
         // Row-major
-        return data_[iv * nx_ + ix];
-    }
-
-    // Accesseur const (pour la lecture seule)
-    inline const double& operator()(int ix, int iv) const {
-        assert(ix >= 0 && ix < nx_);
-        assert(iv >= 0 && iv < nv_);
-        return data_[iv * nx_ + ix];
+        return data_(iv * nx_ + ix);
     }
 
     // Getters utiles pour les boucles d'advection
-    int nx() const { return nx_; }
-    int nv() const { return nv_; }
-    double dx() const { return dx_; }
-    double dv() const { return dv_; }
+    KOKKOS_INLINE_FUNCTION int nx() const { return nx_; }
+    KOKKOS_INLINE_FUNCTION int nv() const { return nv_; }
+    KOKKOS_INLINE_FUNCTION double dx() const { return dx_; }
+    KOKKOS_INLINE_FUNCTION double dv() const { return dv_; }
     
     // Convertir les indices en coordonnées physiques
-    inline double get_x(int ix) const { return x_min_ + ix * dx_; }
-    inline double get_v(int iv) const { return v_min_ + iv * dv_; }
+    KOKKOS_INLINE_FUNCTION double get_x(int ix) const { return x_min_ + ix * dx_; }
+    KOKKOS_INLINE_FUNCTION double get_v(int iv) const { return v_min_ + iv * dv_; }
     
-    // Pointeur brut vers les données (utile pour FFTW ou MPI)
-    double* data() { return data_.data(); }
-    const double* data() const { return data_.data(); }
+    // Pointeur brut vers les données (très utile pour FFTW ou MPI)
+    double* data() const { return data_.data(); }
 };

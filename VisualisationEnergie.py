@@ -1,34 +1,43 @@
 import numpy as np
 import matplotlib.pyplot as plt
+import matplotlib.animation as animation
+import glob
+import os
 
-data = np.loadtxt("build/energy.txt", skiprows=1)
-time = data[:, 0]
-energy = data[:, 1]
+L = 4.0 * np.pi
+vmax = 6.0
 
-gamma_theo = -0.1533
-energy_theo = energy[0] * np.exp(2 * gamma_theo * time)
+files = glob.glob("build/f_*.txt")
 
-plt.figure(figsize=(8, 5))
-plt.semilogy(time, energy, label="Simulation (Splines Cubiques)", color='b', linewidth=2)
-plt.semilogy(time, energy_theo, label=rf"Théorie ($\gamma = {gamma_theo}$)", color='r', linestyle='--', linewidth=2)
-plt.title("Amortissement Landau : Simulation vs Théorie")
-plt.xlabel("Temps (t)")
-plt.ylabel(r"Énergie $\frac{1}{2} \int E^2 dx$")
-plt.grid(True, which="both", ls="--", alpha=0.5)
-plt.legend()
-plt.tight_layout()
-# plt.savefig("landau_damping_theory.png", dpi=300)
+if not files:
+    print("Erreur : Aucun fichier f_*.txt trouvé dans le dossier build/")
+    exit()
 
-f_final = np.loadtxt("build/f_final.txt")
+files.sort(key=lambda x: int(x.split('_')[1].split('.')[0]))
+print(f"{len(files)} frames trouvées ! Préparation de la caméra...")
 
-plt.figure(figsize=(8, 6))
-im = plt.imshow(f_final, aspect='auto', origin='lower', cmap='inferno',
-                extent=[0, 4*np.pi, -6.0, 6.0])
-plt.title("Espace des phases f(x,v) à la fin de la simulation")
-plt.xlabel("Position (x)")
-plt.ylabel("Vitesse (v)")
-plt.colorbar(im, label="Densité de probabilité f(x,v)")
-plt.tight_layout()
-# plt.savefig("phase_space.png", dpi=300)
+fig, ax = plt.subplots(figsize=(10, 6))
 
-plt.show()
+data0 = np.loadtxt(files[0])
+im = ax.imshow(data0, extent=[0, L, -vmax, vmax], origin='lower', 
+               aspect='auto', cmap='inferno')
+
+ax.set_xlabel("Position x")
+ax.set_ylabel("Vitesse v")
+fig.colorbar(im, label="Densité f(x,v)")
+
+def update(frame_idx):
+    file = files[frame_idx]
+    step = file.split('_')[1].split('.')[0]
+    
+    data = np.loadtxt(file)
+    im.set_array(data)
+    im.set_clim(vmin=data.min(), vmax=data.max()) 
+    
+    ax.set_title(f"Espace des phases - Étape {step}")
+    return [im]
+
+print("Génération de l'animation...")
+ani = animation.FuncAnimation(fig, update, frames=len(files), interval=100, blit=True)
+
+ani.save("landau_cinema.gif", writer='pillow', fps=15)

@@ -28,16 +28,16 @@ public:
     }
 
     ~PoissonSolver() {
-        // Nettoyage propre
+        // Nettoyage
         fftw_destroy_plan(plan_forward_);
         fftw_destroy_plan(plan_backward_);
         fftw_free(rho_in_);
         fftw_free(rho_k_);
     }
 
-    // Prend la densité physique, et renvoie le champ électrique physique
+    // L'idée est de prendre la densité physique, et renvoyer le champ électrique physique
     void solve(const std::vector<double>& rho_phys, std::vector<double>& E_phys) {
-        // Copie dans le buffer de FFTW
+        // Copie dans le buffer
         for (int ix = 0; ix < nx_; ++ix) {
             rho_in_[ix] = rho_phys[ix];
         }
